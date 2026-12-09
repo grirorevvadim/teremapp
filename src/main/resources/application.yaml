@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: teremapp
+  datasource:
+    url: jdbc:postgresql://localhost:5432/devdb
+    username: usr
+    password: pwd
+  flyway:
+    enabled: true
+
+logging:
+  level:
+    org.springframework.jdbc.core.JdbcTemplate: DEBUG
+    org.springframework.jdbc.core.StatementCreatorUtils: TRACE
