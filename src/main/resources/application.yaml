@@ -7,6 +7,7 @@ spring:
     password: pwd
   flyway:
     enabled: true
+    locations: classpath:db/migration
 
 logging:
   level:
