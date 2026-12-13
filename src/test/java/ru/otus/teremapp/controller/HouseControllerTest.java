@@ -6,7 +6,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import ru.otus.teremapp.config.TempSecurityConfig;
+import ru.otus.teremapp.config.SecurityConfig;
 import ru.otus.teremapp.dto.ConnectionView;
 import ru.otus.teremapp.exception.NotFoundException;
 import ru.otus.teremapp.service.ConnectionService;
@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(HouseController.class)
-@Import(TempSecurityConfig.class)
+@Import(SecurityConfig.class)
 class HouseControllerTest {
 
     @Autowired
