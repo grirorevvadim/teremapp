@@ -17,7 +17,7 @@ public class JwtService {
 
     public JwtService(SecurityConfigProperties properties) {
         this.properties = properties;
-        this.secretKey = Keys.hmacShaKeyFor(properties.getSecretKey().getBytes(StandardCharsets.UTF_8));;
+        this.secretKey = Keys.hmacShaKeyFor(properties.getSecretKey().getBytes(StandardCharsets.UTF_8));
     }
 
     public String createToken(Long id) {

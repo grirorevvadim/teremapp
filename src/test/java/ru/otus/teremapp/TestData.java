@@ -17,11 +17,16 @@ public class TestData {
     }
 
     public long user(String email, Role role) {
+        return user(email, role, "hash");
+    }
+
+    public long user(String email, Role role, String passwordHash) {
         return jdbc.sql("""
                         insert into users (full_name, email, password_hash, role)
-                        values (:fullName, :email, 'hash', :role) returning id""")
+                        values (:fullName, :email, :passwordHash, :role) returning id""")
                 .param("fullName", "User " + email)
                 .param("email", email)
+                .param("passwordHash", passwordHash)
                 .param("role", role.name())
                 .query(Long.class)
                 .single();
