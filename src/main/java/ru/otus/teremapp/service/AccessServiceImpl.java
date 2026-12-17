@@ -1,0 +1,30 @@
+package ru.otus.teremapp.service;
+
+import org.springframework.stereotype.Service;
+import ru.otus.teremapp.repository.ApartmentRepository;
+import ru.otus.teremapp.repository.HouseRepository;
+
+@Service
+public class AccessServiceImpl implements AccessService {
+    private final ApartmentRepository apartmentRepository;
+    private final HouseRepository houseRepository;
+
+    public AccessServiceImpl(ApartmentRepository apartmentRepository, HouseRepository houseRepository) {
+        this.apartmentRepository = apartmentRepository;
+        this.houseRepository = houseRepository;
+    }
+
+    @Override
+    public boolean canViewApartment(Long userId, Long apartmentId) {
+        return apartmentRepository.findById(apartmentId)
+                .filter(a -> a.ownerId().equals(userId))
+                .isPresent();
+    }
+
+    @Override
+    public boolean canViewHouse(Long userId, Long houseId) {
+        return houseRepository.findById(houseId)
+                .filter(h -> h.managerId().equals(userId))
+                .isPresent();
+    }
+}
