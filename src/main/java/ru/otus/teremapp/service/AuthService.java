@@ -8,8 +8,6 @@ import ru.otus.teremapp.exception.InvalidCredentialsException;
 import ru.otus.teremapp.model.User;
 import ru.otus.teremapp.repository.UserRepository;
 
-import java.util.Optional;
-
 @Service
 public class AuthService {
     private final UserRepository userRepository;
@@ -23,21 +21,9 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        Optional<User> user = userRepository.findByEmail(request.email());
-        boolean matches;
-        Long userId;
-        String token;
-        if (user.isPresent()) {
-            matches = encoder.matches(request.password(), user.get().passwordHash());
-            userId = user.get().id();
-        } else {
-            throw new InvalidCredentialsException("Invalid credentials");
-        }
-        if (matches) {
-            token = jwtService.createToken(userId);
-        } else {
-            throw new InvalidCredentialsException("Invalid credentials");
-        }
-        return new LoginResponse(token);
+        User user = userRepository.findByEmail(request.email())
+                .filter(u -> encoder.matches(request.password(), u.passwordHash()))
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid credentials"));
+        return new LoginResponse(jwtService.createToken(user.id()));
     }
 }

@@ -6,10 +6,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.otus.teremapp.config.SecurityConfig;
-import ru.otus.teremapp.dto.ConnectionView;
+import ru.otus.teremapp.dto.ConnectionLevel;
+import ru.otus.teremapp.dto.ConnectionRequest;
+import ru.otus.teremapp.dto.ConnectionResponse;
 import ru.otus.teremapp.exception.NotFoundException;
 import ru.otus.teremapp.service.ConnectionService;
 import ru.otus.teremapp.service.JwtService;
@@ -19,6 +22,7 @@ import java.util.List;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,8 +49,8 @@ class ApartmentControllerTest {
     @Test
     void returnsConnectionsOfApartment() throws Exception {
         when(connectionService.getForApartment(10L, 5L)).thenReturn(List.of(
-                new ConnectionView(1L, "Water", "Vodokanal", "HOUSE"),
-                new ConnectionView(2L, "Internet", "Inet", "APARTMENT")));
+                new ConnectionResponse(1L, "Water", "Vodokanal", "+7 000", "water@test", ConnectionLevel.HOUSE),
+                new ConnectionResponse(2L, "Internet", "Inet", null, null, ConnectionLevel.APARTMENT)));
 
         mockMvc.perform(get("/apartments/5/connections").header("Authorization", BEARER))
                 .andExpect(status().isOk())
@@ -54,8 +58,24 @@ class ApartmentControllerTest {
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].serviceName").value("Water"))
                 .andExpect(jsonPath("$[0].providerName").value("Vodokanal"))
+                .andExpect(jsonPath("$[0].providerPhone").value("+7 000"))
+                .andExpect(jsonPath("$[0].providerEmail").value("water@test"))
                 .andExpect(jsonPath("$[0].level").value("HOUSE"))
                 .andExpect(jsonPath("$[1].level").value("APARTMENT"));
+    }
+
+    @Test
+    void createsConnectionAndReturns201() throws Exception {
+        when(connectionService.createForApartment(10L, 5L, new ConnectionRequest("TV", 7L)))
+                .thenReturn(new ConnectionResponse(9L, "TV", "Inet", null, null, ConnectionLevel.APARTMENT));
+
+        mockMvc.perform(post("/apartments/5/connections")
+                        .header("Authorization", BEARER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"TV\",\"providerId\":7}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.level").value("APARTMENT"));
     }
 
     @Test

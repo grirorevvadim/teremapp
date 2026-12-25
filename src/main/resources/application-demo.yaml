@@ -1,3 +1,8 @@
+app:
+  jwt:
+    secret-key:
+    ttl:
+
 spring:
   application:
     name: teremapp

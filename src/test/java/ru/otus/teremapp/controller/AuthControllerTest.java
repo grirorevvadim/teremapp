@@ -14,6 +14,7 @@ import ru.otus.teremapp.exception.InvalidCredentialsException;
 import ru.otus.teremapp.service.AuthService;
 import ru.otus.teremapp.service.JwtService;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,6 +60,16 @@ class AuthControllerTest {
     void loginReturns400WhenBodyIsMissing() throws Exception {
         mockMvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void loginReturns400WhenCredentialsAreBlank() throws Exception {
+        mockMvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"\", \"password\": null}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        verifyNoInteractions(authService);
     }
 
     @Test

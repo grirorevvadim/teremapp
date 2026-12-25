@@ -1,11 +1,11 @@
 package ru.otus.teremapp.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import ru.otus.teremapp.dto.ConnectionView;
+import org.springframework.web.bind.annotation.*;
+import ru.otus.teremapp.dto.ConnectionRequest;
+import ru.otus.teremapp.dto.ConnectionResponse;
 import ru.otus.teremapp.service.ConnectionService;
 
 import java.util.List;
@@ -21,7 +21,14 @@ public class ApartmentController {
     }
 
     @GetMapping("/{apartmentId}/connections")
-    public List<ConnectionView> getConnections(@PathVariable Long apartmentId, @AuthenticationPrincipal Long userId) {
+    public List<ConnectionResponse> getConnections(@PathVariable Long apartmentId, @AuthenticationPrincipal Long userId) {
         return connectionService.getForApartment(userId, apartmentId);
+    }
+
+    @PostMapping("/{apartmentId}/connections")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ConnectionResponse addConnection(@PathVariable Long apartmentId, @AuthenticationPrincipal Long userId,
+                                            @Valid @RequestBody ConnectionRequest connectionRequest) {
+        return connectionService.createForApartment(userId, apartmentId, connectionRequest);
     }
 }

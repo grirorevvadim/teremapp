@@ -25,10 +25,10 @@ create table apartments
 
 create table providers
 (
-    id             bigserial primary key,
-    provider_name  varchar(100) not null,
-    provider_phone varchar(50),
-    provider_email varchar(100)
+    id    bigserial primary key,
+    name  varchar(100) not null,
+    phone varchar(50),
+    email varchar(100)
 );
 
 create table connections
@@ -37,9 +37,12 @@ create table connections
     house_id     bigint references houses (id) on delete cascade,
     apartment_id bigint references apartments (id) on delete cascade,
     service_name varchar(100) not null,
-    provider_id  bigint       not null references providers (id),
+    provider_id  bigint       not null references providers (id) on delete restrict,
     check ((house_id is null) <> (apartment_id is null))
 );
 
 create index connections_house_idx on connections (house_id);
 create index connections_apartment_idx on connections (apartment_id);
+
+create unique index connections_house_service_uq on connections (house_id, service_name) where house_id is not null;
+create unique index connections_apartment_service_uq on connections (apartment_id, service_name) where apartment_id is not null;

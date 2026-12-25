@@ -4,5 +4,5 @@ public record ConnectionView(
         Long id,
         String serviceName,
         String providerName,
-        String level      // 'HOUSE' или 'APARTMENT'
+        ConnectionLevel level      // 'HOUSE' или 'APARTMENT'
 ) {}

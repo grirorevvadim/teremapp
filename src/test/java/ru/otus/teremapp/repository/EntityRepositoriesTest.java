@@ -8,10 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import ru.otus.teremapp.PostgresTestcontainersConfiguration;
 import ru.otus.teremapp.TestData;
-import ru.otus.teremapp.model.Apartment;
-import ru.otus.teremapp.model.House;
-import ru.otus.teremapp.model.Role;
-import ru.otus.teremapp.model.User;
+import ru.otus.teremapp.model.*;
 
 import javax.sql.DataSource;
 
@@ -34,6 +31,9 @@ class EntityRepositoriesTest {
 
     @Autowired
     private ApartmentRepository apartmentRepository;
+
+    @Autowired
+    private ProviderRepository providerRepository;
 
     @Autowired
     private DataSource dataSource;
@@ -78,5 +78,15 @@ class EntityRepositoriesTest {
 
         assertThat(apartmentRepository.findById(saved.id()))
                 .contains(new Apartment(saved.id(), 7, houseId, ownerId));
+    }
+
+    @Test
+    void mapsAllProviderColumns() {
+        Provider saved = providerRepository.save(
+                new Provider(null, "Vodokanal", "+7 000 000-00-01", "info@vodokanal.example"));
+
+        assertThat(providerRepository.findById(saved.id()))
+                .contains(new Provider(saved.id(), "Vodokanal",
+                        "+7 000 000-00-01", "info@vodokanal.example"));
     }
 }

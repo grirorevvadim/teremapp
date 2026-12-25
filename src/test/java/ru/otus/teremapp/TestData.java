@@ -52,8 +52,17 @@ public class TestData {
     }
 
     public long provider(String name) {
-        return jdbc.sql("insert into providers (provider_name) values (:name) returning id")
+        return jdbc.sql("insert into providers (name) values (:name) returning id")
                 .param("name", name)
+                .query(Long.class)
+                .single();
+    }
+
+    public long provider(String name, String phone, String email) {
+        return jdbc.sql("insert into providers (name, phone, email) values (:name, :phone, :email) returning id")
+                .param("name", name)
+                .param("phone", phone)
+                .param("email", email)
                 .query(Long.class)
                 .single();
     }

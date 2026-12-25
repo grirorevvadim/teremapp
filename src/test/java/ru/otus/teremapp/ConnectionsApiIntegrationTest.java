@@ -21,6 +21,8 @@ import javax.sql.DataSource;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,6 +53,10 @@ class ConnectionsApiIntegrationTest {
     private long neighbourId;
     private long houseId;
     private long apartmentId;
+    private long vodokanalId;
+    private long inetId;
+    private long houseWaterId;
+    private long apartmentInternetId;
 
     @BeforeEach
     void setUp() {
@@ -64,13 +70,13 @@ class ConnectionsApiIntegrationTest {
         apartmentId = data.apartment(houseId, 1, ownerId);
         long neighbourApartment = data.apartment(houseId, 2, neighbourId);
 
-        long vodokanal = data.provider("Vodokanal");
+        vodokanalId = data.provider("Vodokanal", "+7 000", "water@test");
         long teploset = data.provider("Teploset");
-        long inet = data.provider("Inet");
-        data.houseConnection(houseId, "Water", vodokanal);
+        inetId = data.provider("Inet");
+        houseWaterId = data.houseConnection(houseId, "Water", vodokanalId);
         data.houseConnection(houseId, "Heating", teploset);
-        data.apartmentConnection(apartmentId, "Internet", inet);
-        data.apartmentConnection(neighbourApartment, "Neighbour TV", inet);
+        apartmentInternetId = data.apartmentConnection(apartmentId, "Internet", inetId);
+        data.apartmentConnection(neighbourApartment, "Neighbour TV", inetId);
     }
 
     private String bearer(long userId) {
@@ -116,6 +122,8 @@ class ConnectionsApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].serviceName").value(containsInAnyOrder("Water", "Heating", "Internet")))
                 .andExpect(jsonPath("$[*].providerName").value(containsInAnyOrder("Vodokanal", "Teploset", "Inet")))
+                .andExpect(jsonPath("$[?(@.serviceName == 'Water')].providerPhone").value(containsInAnyOrder("+7 000")))
+                .andExpect(jsonPath("$[?(@.serviceName == 'Water')].providerEmail").value(containsInAnyOrder("water@test")))
                 .andExpect(jsonPath("$[*].level").value(containsInAnyOrder("HOUSE", "HOUSE", "APARTMENT")));
     }
 
@@ -146,6 +154,101 @@ class ConnectionsApiIntegrationTest {
         mockMvc.perform(get("/houses/{id}/connections", houseId).header("Authorization", bearer(ownerId)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("House not found"));
+    }
+
+    @Test
+    void ownerCreatesApartmentConnection() throws Exception {
+        mockMvc.perform(post("/apartments/{id}/connections", apartmentId)
+                        .header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"TV\",\"providerId\":%d}".formatted(inetId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.serviceName").value("TV"))
+                .andExpect(jsonPath("$.providerName").value("Inet"))
+                .andExpect(jsonPath("$.level").value("APARTMENT"));
+    }
+
+    @Test
+    void duplicateApartmentConnectionIsConflict() throws Exception {
+        mockMvc.perform(post("/apartments/{id}/connections", apartmentId)
+                        .header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"Internet\",\"providerId\":%d}".formatted(inetId)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Connection already exists"));
+    }
+
+    @Test
+    void managerCreatesHouseConnection() throws Exception {
+        mockMvc.perform(post("/houses/{id}/connections", houseId)
+                        .header("Authorization", bearer(managerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"Gas\",\"providerId\":%d}".formatted(vodokanalId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.serviceName").value("Gas"))
+                .andExpect(jsonPath("$.providerName").value("Vodokanal"))
+                .andExpect(jsonPath("$.providerPhone").value("+7 000"))
+                .andExpect(jsonPath("$.providerEmail").value("water@test"))
+                .andExpect(jsonPath("$.level").value("HOUSE"));
+    }
+
+    @Test
+    void ownerCannotCreateHouseConnection() throws Exception {
+        mockMvc.perform(post("/houses/{id}/connections", houseId)
+                        .header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"Gas\",\"providerId\":%d}".formatted(vodokanalId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("House not found"));
+    }
+
+    @Test
+    void ownerUpdatesOwnApartmentConnection() throws Exception {
+        mockMvc.perform(put("/connections/{id}", apartmentInternetId)
+                        .header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"Fiber\",\"providerId\":%d}".formatted(inetId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(apartmentInternetId))
+                .andExpect(jsonPath("$.serviceName").value("Fiber"))
+                .andExpect(jsonPath("$.level").value("APARTMENT"));
+    }
+
+    @Test
+    void apartmentOwnerCannotUpdateHouseConnection() throws Exception {
+        mockMvc.perform(put("/connections/{id}", houseWaterId)
+                        .header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"Cold water\",\"providerId\":%d}".formatted(vodokanalId)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("User doesn't have access to edit this connection"));
+    }
+
+    @Test
+    void managerDeletesHouseConnection() throws Exception {
+        mockMvc.perform(delete("/connections/{id}", houseWaterId).header("Authorization", bearer(managerId)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/houses/{id}/connections", houseId).header("Authorization", bearer(managerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].serviceName").value(containsInAnyOrder("Heating")));
+    }
+
+    @Test
+    void unknownProviderIsBadRequest() throws Exception {
+        mockMvc.perform(post("/apartments/{id}/connections", apartmentId)
+                        .header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceName\":\"TV\",\"providerId\":999999}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Provider not found"));
+    }
+
+    @Test
+    void providersEndpointReturnsDemoProviders() throws Exception {
+        mockMvc.perform(get("/providers").header("Authorization", bearer(ownerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name").value(containsInAnyOrder("Vodokanal", "Teploset", "Inet")));
     }
 
     @Test

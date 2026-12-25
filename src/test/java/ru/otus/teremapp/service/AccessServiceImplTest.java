@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.otus.teremapp.model.Apartment;
+import ru.otus.teremapp.model.Connection;
 import ru.otus.teremapp.model.House;
 import ru.otus.teremapp.repository.ApartmentRepository;
 import ru.otus.teremapp.repository.HouseRepository;
@@ -85,5 +86,43 @@ class AccessServiceImplTest {
         when(houseRepository.findById(HOUSE_ID)).thenReturn(Optional.empty());
 
         assertThat(accessService.canViewHouse(MANAGER_ID, HOUSE_ID)).isFalse();
+    }
+
+    @Test
+    void apartmentOwnerCannotEditSomeoneElsesApartmentConnection() {
+        when(apartmentRepository.findById(APARTMENT_ID))
+                .thenReturn(Optional.of(new Apartment(APARTMENT_ID, 1, HOUSE_ID, OWNER_ID)));
+
+        Connection connection = new Connection(3L, "Internet", null, APARTMENT_ID, 1L);
+        assertThat(accessService.canEditConnection(STRANGER_ID, connection)).isFalse();
+    }
+
+    @Test
+    void apartmentOwnerCanEditOwnApartmentConnection() {
+        when(apartmentRepository.findById(APARTMENT_ID))
+                .thenReturn(Optional.of(new Apartment(APARTMENT_ID, 1, HOUSE_ID, OWNER_ID)));
+
+        Connection connection = new Connection(3L, "Internet", null, APARTMENT_ID, 1L);
+        assertThat(accessService.canEditConnection(OWNER_ID, connection)).isTrue();
+    }
+
+    @Test
+    void houseManagerCanEditHouseConnection() {
+        when(houseRepository.findById(HOUSE_ID))
+                .thenReturn(Optional.of(new House(HOUSE_ID, "Main st, 1", MANAGER_ID)));
+
+        Connection connection = new Connection(3L, "Water", HOUSE_ID, null, 1L);
+        assertThat(accessService.canEditConnection(MANAGER_ID, connection)).isTrue();
+    }
+
+    @Test
+    void apartmentOwnerCanSeeButCannotEditHouseConnection() {
+        Connection houseConnection = new Connection(3L, "Water", HOUSE_ID, null, 1L);
+        when(houseRepository.findById(HOUSE_ID))
+                .thenReturn(Optional.of(new House(HOUSE_ID, "Main st, 1", MANAGER_ID)));
+        when(apartmentRepository.existsByHouseIdAndOwnerId(HOUSE_ID, OWNER_ID)).thenReturn(true);
+
+        assertThat(accessService.canSeeConnection(OWNER_ID, houseConnection)).isTrue();
+        assertThat(accessService.canEditConnection(OWNER_ID, houseConnection)).isFalse();
     }
 }
