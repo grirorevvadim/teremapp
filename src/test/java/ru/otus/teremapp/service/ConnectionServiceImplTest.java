@@ -92,6 +92,7 @@ class ConnectionServiceImplTest {
         Provider provider = new Provider(7L, "Inet", "+7 111", "inet@test");
         Connection saved = new Connection(33L, "Internet", null, APARTMENT_ID, 7L);
         when(accessService.canEditApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
+        when(accessService.canViewApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
         when(providerRepository.findById(7L)).thenReturn(Optional.of(provider));
         when(connectionRepository.existsByApartmentIdAndServiceName(APARTMENT_ID, "Internet")).thenReturn(false);
         when(connectionRepository.save(new Connection(null, "Internet", null, APARTMENT_ID, 7L))).thenReturn(saved);
@@ -105,7 +106,6 @@ class ConnectionServiceImplTest {
 
     @Test
     void hidesApartmentWhenUserCannotCreateConnection() {
-        when(accessService.canEditApartment(USER_ID, APARTMENT_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> connectionService.createForApartment(
                 USER_ID, APARTMENT_ID, new ConnectionRequest("Internet", 7L)))
@@ -117,6 +117,7 @@ class ConnectionServiceImplTest {
     @Test
     void rejectsUnknownProvider() {
         when(accessService.canEditApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
+        when(accessService.canViewApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
         when(providerRepository.findById(7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> connectionService.createForApartment(
@@ -130,6 +131,7 @@ class ConnectionServiceImplTest {
     void rejectsDuplicateApartmentConnection() {
         Provider provider = new Provider(7L, "Inet", "+7 111", "inet@test");
         when(accessService.canEditApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
+        when(accessService.canViewApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
         when(providerRepository.findById(7L)).thenReturn(Optional.of(provider));
         when(connectionRepository.existsByApartmentIdAndServiceName(APARTMENT_ID, "Internet")).thenReturn(true);
 

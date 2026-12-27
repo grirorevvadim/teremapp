@@ -4,6 +4,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import ru.otus.teremapp.model.Role;
 
 import javax.sql.DataSource;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 /**
  * Inserts fixture rows with plain SQL so that tests do not depend on the entity mapping under test.
@@ -63,6 +65,18 @@ public class TestData {
                 .param("name", name)
                 .param("phone", phone)
                 .param("email", email)
+                .query(Long.class)
+                .single();
+    }
+
+    public long apartmentAccess(long apartmentId, long userId, long grantedBy, Instant expiresAt) {
+        return jdbc.sql("""
+                        insert into apartment_access (apartment_id, user_id, granted_by, granted_at, expires_at)
+                        values (:apartmentId, :userId, :grantedBy, now(), :expiresAt) returning id""")
+                .param("apartmentId", apartmentId)
+                .param("userId", userId)
+                .param("grantedBy", grantedBy)
+                .param("expiresAt", expiresAt.atOffset(ZoneOffset.UTC))
                 .query(Long.class)
                 .single();
     }

@@ -10,17 +10,23 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.otus.teremapp.config.SecurityConfig;
+import ru.otus.teremapp.dto.ApartmentAccessRequest;
+import ru.otus.teremapp.dto.ApartmentAccessResponse;
 import ru.otus.teremapp.dto.ConnectionLevel;
 import ru.otus.teremapp.dto.ConnectionRequest;
 import ru.otus.teremapp.dto.ConnectionResponse;
 import ru.otus.teremapp.exception.NotFoundException;
+import ru.otus.teremapp.service.ApartmentAccessService;
 import ru.otus.teremapp.service.ConnectionService;
 import ru.otus.teremapp.service.JwtService;
 
+import java.time.Instant;
 import java.util.List;
 
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,6 +43,9 @@ class ApartmentControllerTest {
 
     @MockitoBean
     private ConnectionService connectionService;
+
+    @MockitoBean
+    private ApartmentAccessService apartmentAccessService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -128,5 +137,78 @@ class ApartmentControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(connectionService);
+    }
+
+    @Test
+    void returnsTenantsOfApartment() throws Exception {
+        Instant granted = Instant.parse("2026-01-01T00:00:00Z");
+        when(apartmentAccessService.getTenants(10L, 5L)).thenReturn(List.of(
+                new ApartmentAccessResponse(30L, "Tom Tenant", "tom@test", granted, granted.plusSeconds(86400))));
+
+        mockMvc.perform(get("/apartments/5/tenants").header("Authorization", BEARER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").value(30))
+                .andExpect(jsonPath("$[0].fullName").value("Tom Tenant"))
+                .andExpect(jsonPath("$[0].email").value("tom@test"))
+                .andExpect(jsonPath("$[0].grantedAt").exists())
+                .andExpect(jsonPath("$[0].expiresAt").exists());
+    }
+
+    @Test
+    void createsTenantAndReturns201() throws Exception {
+        Instant granted = Instant.parse("2026-01-01T00:00:00Z");
+        when(apartmentAccessService.addTenant(10L, 5L, new ApartmentAccessRequest("tom@test", 30)))
+                .thenReturn(new ApartmentAccessResponse(30L, "Tom Tenant", "tom@test", granted, granted.plusSeconds(86400)));
+
+        mockMvc.perform(post("/apartments/5/tenants")
+                        .header("Authorization", BEARER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"tom@test\",\"days\":30}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.userId").value(30))
+                .andExpect(jsonPath("$.email").value("tom@test"));
+    }
+
+    @Test
+    void rejectsInvalidTenantRequests() throws Exception {
+        for (String body : List.of(
+                "{\"email\":\"not-an-email\",\"days\":30}",
+                "{\"email\":\"\",\"days\":30}",
+                "{\"email\":\"tom@test\",\"days\":29}",
+                "{\"email\":\"tom@test\",\"days\":366}")) {
+            mockMvc.perform(post("/apartments/5/tenants")
+                            .header("Authorization", BEARER)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verifyNoInteractions(apartmentAccessService);
+    }
+
+    @Test
+    void deletesTenantAndReturns204() throws Exception {
+        mockMvc.perform(delete("/apartments/5/tenants/30").header("Authorization", BEARER))
+                .andExpect(status().isNoContent());
+
+        verify(apartmentAccessService).deleteTenant(10L, 5L, 30L);
+    }
+
+    @Test
+    void returns404WhenTenantIsNotFound() throws Exception {
+        org.mockito.Mockito.doThrow(new NotFoundException("Tenant wasn't found"))
+                .when(apartmentAccessService).deleteTenant(10L, 5L, 30L);
+
+        mockMvc.perform(delete("/apartments/5/tenants/30").header("Authorization", BEARER))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Tenant wasn't found"));
+    }
+
+    @Test
+    void tenantEndpointsRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/apartments/5/tenants")).andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(apartmentAccessService);
     }
 }

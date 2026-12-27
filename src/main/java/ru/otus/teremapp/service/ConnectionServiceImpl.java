@@ -59,18 +59,19 @@ public class ConnectionServiceImpl implements ConnectionService {
     @Override
     @Transactional
     public ConnectionResponse createForApartment(Long userId, Long apartmentId, ConnectionRequest req) {
-        if (!access.canEditApartment(userId, apartmentId)) {
+        if (!access.canViewApartment(userId, apartmentId)) {
             throw new NotFoundException("Apartment not found");
         }
-        Provider provider = findProvider(req.providerId());
-        Connection createdConnection;
-        boolean isExistingConnection = connectionRepository.existsByApartmentIdAndServiceName(apartmentId, req.serviceName());
-        if (isExistingConnection)
-            throw new ConflictException("Connection already exists");
-        else {
-            createdConnection = connectionRepository.save(new Connection(null, req.serviceName(), null, apartmentId, provider.id()));
+        if (!access.canEditApartment(userId, apartmentId)) {
+            throw new ForbiddenException("User doesn't have right to edit this apartment");
         }
-        return ConnectionMapper.toResponse(createdConnection, provider);
+        Provider provider = findProvider(req.providerId());
+        if (connectionRepository.existsByApartmentIdAndServiceName(apartmentId, req.serviceName())) {
+            throw new ConflictException("Connection already exists");
+        }
+        Connection saved = connectionRepository.save(
+                new Connection(null, req.serviceName(), null, apartmentId, provider.id()));
+        return ConnectionMapper.toResponse(saved, provider);
     }
 
     @Override

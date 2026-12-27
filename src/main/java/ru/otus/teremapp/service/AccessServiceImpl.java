@@ -2,6 +2,7 @@ package ru.otus.teremapp.service;
 
 import org.springframework.stereotype.Service;
 import ru.otus.teremapp.model.Connection;
+import ru.otus.teremapp.repository.ApartmentAccessRepository;
 import ru.otus.teremapp.repository.ApartmentRepository;
 import ru.otus.teremapp.repository.HouseRepository;
 
@@ -9,14 +10,21 @@ import ru.otus.teremapp.repository.HouseRepository;
 public class AccessServiceImpl implements AccessService {
     private final ApartmentRepository apartmentRepository;
     private final HouseRepository houseRepository;
+    private final ApartmentAccessRepository apartmentAccessRepository;
 
-    public AccessServiceImpl(ApartmentRepository apartmentRepository, HouseRepository houseRepository) {
+    public AccessServiceImpl(ApartmentRepository apartmentRepository, HouseRepository houseRepository, ApartmentAccessRepository apartmentAccessRepository) {
         this.apartmentRepository = apartmentRepository;
         this.houseRepository = houseRepository;
+        this.apartmentAccessRepository = apartmentAccessRepository;
     }
 
     @Override
     public boolean canViewApartment(Long userId, Long apartmentId) {
+        return isOwner(userId, apartmentId) ||
+                apartmentAccessRepository.hasActiveAccess(apartmentId, userId);
+    }
+
+    private boolean isOwner(Long userId, Long apartmentId) {
         return apartmentRepository.findById(apartmentId)
                 .filter(a -> a.ownerId().equals(userId))
                 .isPresent();
@@ -31,9 +39,7 @@ public class AccessServiceImpl implements AccessService {
 
     @Override
     public boolean canEditApartment(Long userId, Long apartmentId) {
-        return apartmentRepository.findById(apartmentId)
-                .filter(a -> a.ownerId().equals(userId))
-                .isPresent();
+        return isOwner(userId, apartmentId);
     }
 
     @Override
@@ -55,7 +61,8 @@ public class AccessServiceImpl implements AccessService {
     public boolean canSeeConnection(Long userId, Connection c) {
         if (c.houseId() != null) {
             return canViewHouse(userId, c.houseId())
-                    || apartmentRepository.existsByHouseIdAndOwnerId(c.houseId(), userId);
+                    || apartmentRepository.existsByHouseIdAndOwnerId(c.houseId(), userId)
+                    || apartmentAccessRepository.isTenantInHouse(c.houseId(), userId);
         }
         return canViewApartment(userId, c.apartmentId());
     }
