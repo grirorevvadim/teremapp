@@ -1,8 +1,11 @@
 package ru.otus.teremapp.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.otus.teremapp.dto.EventAction;
+import ru.otus.teremapp.dto.ConnectionChangedEvent;
 import ru.otus.teremapp.dto.ConnectionRequest;
 import ru.otus.teremapp.dto.ConnectionResponse;
 import ru.otus.teremapp.exception.BadRequestException;
@@ -15,8 +18,10 @@ import ru.otus.teremapp.repository.ConnectionRepository;
 import ru.otus.teremapp.repository.ProviderRepository;
 import ru.otus.teremapp.util.ConnectionMapper;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -24,11 +29,13 @@ public class ConnectionServiceImpl implements ConnectionService {
     private final AccessService access;
     private final ConnectionRepository connectionRepository;
     private final ProviderRepository providerRepository;
+    private final ApplicationEventPublisher publisher;
 
-    public ConnectionServiceImpl(AccessService access, ConnectionRepository connections, ProviderRepository provider) {
+    public ConnectionServiceImpl(AccessService access, ConnectionRepository connections, ProviderRepository provider, ApplicationEventPublisher publisher) {
         this.access = access;
         this.connectionRepository = connections;
         this.providerRepository = provider;
+        this.publisher = publisher;
     }
 
     public List<ConnectionResponse> getForApartment(Long userId, Long apartmentId) {
@@ -71,7 +78,14 @@ public class ConnectionServiceImpl implements ConnectionService {
         }
         Connection saved = connectionRepository.save(
                 new Connection(null, req.serviceName(), null, apartmentId, provider.id()));
+        createEvent(userId, saved, EventAction.CREATE);
         return ConnectionMapper.toResponse(saved, provider);
+    }
+
+    private void createEvent(Long userId, Connection saved, EventAction eventAction) {
+        publisher.publishEvent(new ConnectionChangedEvent(
+                UUID.randomUUID(), Instant.now(), userId, eventAction,
+                saved.id(), saved.serviceName(), saved.houseId(), saved.apartmentId()));
     }
 
     @Override
@@ -87,6 +101,7 @@ public class ConnectionServiceImpl implements ConnectionService {
             throw new ConflictException("Connection already exists");
         else {
             createdConnection = connectionRepository.save(new Connection(null, req.serviceName(), houseId, null, provider.id()));
+            createEvent(userId, createdConnection, EventAction.CREATE);
         }
         return ConnectionMapper.toResponse(createdConnection, provider);
     }
@@ -121,6 +136,7 @@ public class ConnectionServiceImpl implements ConnectionService {
                 connectionById.get().houseId(),
                 connectionById.get().apartmentId(),
                 provider.id()));
+        createEvent(userId, save, EventAction.UPDATE);
         return ConnectionMapper.toResponse(save, provider);
     }
 
@@ -132,5 +148,6 @@ public class ConnectionServiceImpl implements ConnectionService {
             checkConnection(userId, connectionById.get());
         else throw new NotFoundException("Connection wasn't found");
         connectionRepository.delete(connectionById.get());
+        createEvent(userId, connectionById.get(), EventAction.DELETE);
     }
 }

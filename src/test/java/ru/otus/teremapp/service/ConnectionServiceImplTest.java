@@ -2,12 +2,12 @@ package ru.otus.teremapp.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import ru.otus.teremapp.dto.ConnectionRequest;
-import ru.otus.teremapp.dto.ConnectionResponse;
-import ru.otus.teremapp.dto.ConnectionLevel;
+import org.springframework.context.ApplicationEventPublisher;
+import ru.otus.teremapp.dto.*;
 import ru.otus.teremapp.exception.BadRequestException;
 import ru.otus.teremapp.exception.ConflictException;
 import ru.otus.teremapp.exception.ForbiddenException;
@@ -42,6 +42,9 @@ class ConnectionServiceImplTest {
 
     @Mock
     private ProviderRepository providerRepository;
+
+    @Mock
+    ApplicationEventPublisher publisher;
 
     @InjectMocks
     private ConnectionServiceImpl connectionService;
@@ -237,5 +240,32 @@ class ConnectionServiceImplTest {
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Connection wasn't found");
         verify(connectionRepository, never()).delete(org.mockito.ArgumentMatchers.any(Connection.class));
+    }
+
+    @Test
+    void create_publishesCreateEvent() {
+        Provider provider = new Provider(7L, "Inet", "+7 111", "inet@test");
+        Connection saved = new Connection(33L, "Internet", null, APARTMENT_ID, 7L);
+        when(accessService.canEditApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
+        when(accessService.canViewApartment(USER_ID, APARTMENT_ID)).thenReturn(true);
+        when(providerRepository.findById(7L)).thenReturn(Optional.of(provider));
+        when(connectionRepository.existsByApartmentIdAndServiceName(APARTMENT_ID, "Internet")).thenReturn(false);
+        when(connectionRepository.save(new Connection(null, "Internet", null, APARTMENT_ID, 7L))).thenReturn(saved);
+
+        // given: права есть, провайдер найден, дубля нет, save возвращает запись
+        connectionService.createForApartment(USER_ID, APARTMENT_ID, new ConnectionRequest("Internet", 7L));
+
+        ArgumentCaptor<ConnectionChangedEvent> captor = ArgumentCaptor.forClass(ConnectionChangedEvent.class);
+        verify(publisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().eventAction()).isEqualTo(EventAction.CREATE);
+        assertThat(captor.getValue().actorId()).isEqualTo(USER_ID);
+    }
+
+    @Test
+    void create_withoutRights_publishesNothing() {
+        // given: canViewApartment = false
+        assertThatThrownBy(() -> connectionService.createForApartment(USER_ID, APARTMENT_ID, new ConnectionRequest("Fiber", 8L)))
+                .isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(publisher);
     }
 }
